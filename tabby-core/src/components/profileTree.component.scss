@@ -40,6 +40,7 @@ input {
         align-items: center;
         &:hover {
             background-color: var(--theme-secondary);
+            color: var(--theme-secondary-fg);
             .actions {
                 display: flex;
             }
@@ -54,6 +55,7 @@ input {
             height: 100%;
             padding: calc(.25rem * calc(var(--spaciness) * var(--spaciness)));
             background: var(--theme-secondary);
+            color: var(--theme-fg);
             .action {
                 display: flex;
                 justify-content: center;
@@ -65,7 +67,7 @@ input {
                 padding: 0 calc(.34rem * calc(var(--spaciness) * var(--spaciness)));
                 &:hover {
                     background-color: var(--theme-primary);
-                    color: var(--theme-secondary);
+                    color: var(--theme-primary-fg);
                 }
             }
         }

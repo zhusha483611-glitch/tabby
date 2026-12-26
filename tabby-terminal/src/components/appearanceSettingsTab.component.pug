@@ -52,7 +52,7 @@ h3.mb-3(translate) Appearance
             )
 
     .col-12.col-md-6
-        color-scheme-preview([scheme]='config.store.terminal.colorScheme', [fontPreview]='true')
+        color-scheme-preview([scheme]='themes._getActiveColorScheme()', [fontPreview]='true')
 
 .content-box
     .form-line(*ngIf='!themes.findCurrentTheme().followsColorScheme')

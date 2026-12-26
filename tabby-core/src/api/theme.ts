@@ -25,4 +25,5 @@ export interface TerminalColorScheme {
     selection?: string
     selectionForeground?: string
     cursorAccent?: string
+    backgroundPattern?: 'fjord'
 }

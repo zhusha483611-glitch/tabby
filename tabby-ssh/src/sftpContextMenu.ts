@@ -1,9 +1,6 @@
 import { Inject, Injectable, Optional } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import { Command, CommandContext, CommandLocation, CommandProvider, PlatformService, TranslateService, HostAppService, Platform } from 'tabby-core'
-import { SFTPSession, SFTPFile } from './session/sftp'
 import { SFTPContextMenuItemProvider } from './api'
-import { SFTPDeleteModalComponent } from './components/sftpDeleteModal.component'
 
 
 /** @hidden */
@@ -11,7 +8,6 @@ import { SFTPDeleteModalComponent } from './components/sftpDeleteModal.component
 export class CommonSFTPContextMenu extends CommandProvider {
     constructor (
         private platform: PlatformService,
-        private ngbModal: NgbModal,
         private translate: TranslateService,
         private hostApp: HostAppService,
         @Optional() @Inject(SFTPContextMenuItemProvider) private legacyProviders: SFTPContextMenuItemProvider[]|null,
@@ -79,7 +75,7 @@ export class CommonSFTPContextMenu extends CommandProvider {
                         this.translate.instant('Cancel'),
                     ],
                 })).response === 0) {
-                    await this.deleteItem(item, panel.sftp)
+                    await panel.openDeleteModal(item)
                     panel.navigate(panel.path)
                 }
             },
@@ -98,12 +94,5 @@ export class CommonSFTPContextMenu extends CommandProvider {
         }
 
         return commands
-    }
-
-    async deleteItem (item: SFTPFile, session: SFTPSession): Promise<void> {
-        const modal = this.ngbModal.open(SFTPDeleteModalComponent)
-        modal.componentInstance.item = item
-        modal.componentInstance.sftp = session
-        await modal.result.catch(() => null)
     }
 }

@@ -1,8 +1,8 @@
 import * as russh from 'russh'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import colors from 'ansi-colors'
-import { Component, Injector, HostListener } from '@angular/core'
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
+import { Component, Injector, HostListener, Type } from '@angular/core'
+import { NgbModal, NgbModalOptions, NgbModalRef } from '@ng-bootstrap/ng-bootstrap'
 import {
     GetRecoveryTokenOptions, Platform, ProfilesService, RecoveryToken,
     resolveSftpLocalGeneration, SFTP_LOCAL_OPERATION_CONTEXT_PROVIDER, SftpLocalGeneration, SftpLocalOperationContext,
@@ -308,8 +308,29 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         return token
     }
 
+    /** Keep fullscreen dialogs outside the clipped split pane, but use its profile. */
+    openWorkspaceModal (component: Type<unknown>, options?: NgbModalOptions): NgbModalRef {
+        const container = document.createElement('div')
+        container.className = 'ssh-workspace-modal'
+        const update = () => this.themes.applyPaneTheme(container, this.themes.resolveColorScheme(this.profileColorScheme))
+        update()
+        document.body.appendChild(container)
+        try {
+            const modal = this.ngbModal.open(component, { ...options, container })
+            const subscription = this.themes.themeChanged$.subscribe(update)
+            modal.hidden.subscribe(() => {
+                subscription.unsubscribe()
+                container.remove()
+            })
+            return modal
+        } catch (error) {
+            container.remove()
+            throw error
+        }
+    }
+
     showPortForwarding (): void {
-        const modal = this.ngbModal.open(SSHPortForwardingModalComponent).componentInstance as SSHPortForwardingModalComponent
+        const modal = this.openWorkspaceModal(SSHPortForwardingModalComponent).componentInstance as SSHPortForwardingModalComponent
         modal.session = this.sshSession!
     }
 

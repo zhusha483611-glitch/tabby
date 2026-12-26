@@ -104,10 +104,9 @@ Tabby.registerModule('net', {
 })
 Tabby.registerModule('events', require('events'))
 Tabby.registerModule('path', require('path-browserify'))
-Tabby.registerModule('url', {
-    ...require('url'),
-    pathToFileURL: x => `file://${x}`,
-})
+const url = { ...require('url'), pathToFileURL: x => `file://${x}` }
+Tabby.registerModule('url', url)
+Tabby.registerModule('node:url', url)
 Tabby.registerModule('zlib', {
     ...require('browserify-zlib'),
     constants: require('browserify-zlib'),

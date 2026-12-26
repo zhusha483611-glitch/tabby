@@ -1,10 +1,13 @@
 import { Injectable } from '@angular/core'
 import { TerminalColorSchemeProvider } from './api/colorSchemeProvider'
-import { TerminalColorScheme } from 'tabby-core'
+import { fjordDark, fjordLight, TerminalColorScheme } from 'tabby-core'
 
 @Injectable({ providedIn: 'root' })
 export class DefaultColorSchemes extends TerminalColorSchemeProvider {
-    static defaultColorScheme: TerminalColorScheme = {
+    static defaultColorScheme = fjordDark
+    static defaultLightColorScheme = fjordLight
+
+    private static classicDark: TerminalColorScheme = {
         name: 'Tabby Default',
         foreground: '#cacaca',
         background: '#171717',
@@ -29,7 +32,7 @@ export class DefaultColorSchemes extends TerminalColorSchemeProvider {
         ],
     }
 
-    static defaultLightColorScheme: TerminalColorScheme = {
+    private static classicLight: TerminalColorScheme = {
         name: 'Tabby Default Light',
         foreground: '#4d4d4c',
         background: '#f8f9fa',
@@ -58,6 +61,8 @@ export class DefaultColorSchemes extends TerminalColorSchemeProvider {
         return [
             DefaultColorSchemes.defaultColorScheme,
             DefaultColorSchemes.defaultLightColorScheme,
+            DefaultColorSchemes.classicDark,
+            DefaultColorSchemes.classicLight,
         ]
     }
 }

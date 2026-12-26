@@ -4,6 +4,7 @@ import { NewTabParameters } from './tabs.service'
 import { BaseTabComponent } from '../components/baseTab.component'
 import { QuickConnectProfileProvider, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, ProfileProvider } from '../api/profileProvider'
 import { SelectorOption } from '../api/selector'
+import { TerminalColorScheme } from '../api/theme'
 import { PlatformService } from '../api/platform'
 import { AppService } from './app.service'
 import { configMerge, ConfigProxy, ConfigService, FullyDefined } from './config.service'
@@ -70,7 +71,7 @@ export class ProfilesService {
     * arg: skipGroupDefaults -> do not merge parent group provider defaults in ConfigProxy
     */
     getConfigProxyForProfile <T extends Profile> (profile: PartialProfile<T>, options?: { skipGlobalDefaults?: boolean, skipGroupDefaults?: boolean }): FullyDefined<T> & ConfigProxy<FullyDefined<T>> {
-        const defaults = this.getProfileDefaults(profile, options).reduce(configMerge, {})
+        const defaults = this.mergeProfileDefaults(profile, options)
         return new ConfigProxy(profile, defaults) as any
     }
 
@@ -80,8 +81,7 @@ export class ProfilesService {
     */
     refreshConfigProxyForProfile <T extends Profile> (profile: FullyDefined<T>, options?: { skipGlobalDefaults?: boolean, skipGroupDefaults?: boolean }): FullyDefined<T> {
         if (profile instanceof ConfigProxy) {
-            const defaults = this.getProfileDefaults(profile, options).reduce(configMerge, {})
-            profile.__setDefaults(defaults)
+            profile.__setDefaults(this.mergeProfileDefaults(profile, options))
         }
         return profile
     }
@@ -478,6 +478,28 @@ export class ProfilesService {
             provider && !options?.skipGlobalDefaults ? this.getProviderDefaults(provider) : {},
             provider && !options?.skipGlobalDefaults && !options?.skipGroupDefaults ? this.getProviderProfileGroupDefaults(profile.group ?? '', provider) : {},
         ]
+    }
+
+    private mergeProfileDefaults (profile: PartialProfile<Profile>, options?: { skipGlobalDefaults?: boolean, skipGroupDefaults?: boolean }) {
+        const layers = this.getProfileDefaults(profile, options)
+        const defaults = layers.reduce(configMerge, {})
+        // Never inherit optional selection/cursor colors from a different palette.
+        defaults.terminalColorScheme = layers.reverse().find(x => x.terminalColorScheme !== undefined)?.terminalColorScheme
+        return defaults
+    }
+
+    /** Resolve only presentation settings on reload; leave the running connection untouched. */
+    getProfileColorScheme (profile?: Profile & { terminalColorScheme: TerminalColorScheme|null }): TerminalColorScheme|null {
+        if (!profile) {
+            return null
+        }
+        const saved = profile.id && this.config.store.profiles.find(p => p.id === profile.id && p.type === profile.type)
+        const source: PartialProfile<typeof profile> = saved || profile
+        if (source.terminalColorScheme !== undefined && !source.isBuiltin) {
+            return source.terminalColorScheme
+        }
+        const layers = this.getProfileDefaults(source)
+        return layers.reverse().find(x => x.terminalColorScheme !== undefined)?.terminalColorScheme ?? null
     }
 
     /*

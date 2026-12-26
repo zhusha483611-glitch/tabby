@@ -55,7 +55,7 @@ terminal-toolbar([tab]='this')
         span(translate) Ports
 
 
-sftp-panel.bg-dark(
+sftp-panel(
     @panelSlide,
     [@.disabled]='!config.store.accessibility.animations',
     [(path)]='sftpPath',
@@ -69,7 +69,7 @@ sftp-panel.bg-dark(
     (closed)='sftpPanelVisible = false'
 )
 
-ssh-monitor-panel.bg-dark(
+ssh-monitor-panel(
     *ngIf='monitorOpened',
     [hidden]='!monitorVisible',
     [active]='monitorVisible',

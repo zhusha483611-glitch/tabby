@@ -6,12 +6,7 @@
 
 ::ng-deep split-tab > .child {
     position: absolute;
-    transition: 0.125s all;
-    opacity: .75;
-
-    &.focused {
-        opacity: 1;
-    }
+    transition: .125s left, .125s top, .125s width, .125s height, .125s opacity;
 
     &.minimized {
         opacity: .1;
@@ -23,6 +18,12 @@
         backdrop-filter: blur(10px);
         border-radius: 10px;
     }
+}
+
+// Indicate focus without dimming text in the other panes.
+::ng-deep split-tab:has(> .child ~ .child) > .child.focused {
+    outline: 1px solid var(--theme-accent, var(--bs-primary));
+    outline-offset: -1px;
 }
 
 ::ng-deep .no-animations split-tab > .child {

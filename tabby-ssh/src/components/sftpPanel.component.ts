@@ -1,7 +1,7 @@
 import * as C from 'constants'
 import { posix as path } from 'path'
 import { Component, ElementRef, HostListener, Input, NgZone, OnDestroy, Output, EventEmitter, Inject, forwardRef } from '@angular/core'
-import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap'
+import { NgbModalRef } from '@ng-bootstrap/ng-bootstrap'
 import { Subscription } from 'rxjs'
 import { OPEN_READ } from 'russh'
 import { FileUpload, HTMLFileUpload, DirectoryUpload, DirectoryDownload, MenuItemOptions, NotificationsService, PlatformService, CommandService, CommandLocation, ConfigService, AppService } from 'tabby-core'
@@ -11,6 +11,7 @@ import { PreviewError, previewFollowSeconds, supportsTextPreview } from '../sess
 import { SSHSession } from '../session/ssh'
 import { SFTPCreateDirectoryModalComponent } from './sftpCreateDirectoryModal.component'
 import { SFTPPreviewModalComponent } from './sftpPreviewModal.component'
+import { SFTPDeleteModalComponent } from './sftpDeleteModal.component'
 import { SSHTabComponent } from './sshTab.component'
 import type { SSHMetrics } from '../session/sshMetrics'
 import type { SSHSyncContext } from './sshSyncPanel.component'
@@ -78,7 +79,6 @@ export class SFTPPanelComponent implements OnDestroy {
     selectedItemPath?: string
 
     constructor (
-        private ngbModal: NgbModal,
         private notifications: NotificationsService,
         public platform: PlatformService,
         private commands: CommandService,
@@ -482,7 +482,7 @@ export class SFTPPanelComponent implements OnDestroy {
         }
         this.closePreview()
         let canDismiss = () => true
-        const modal = this.ngbModal.open(SFTPPreviewModalComponent, {
+        const modal = this.tab.openWorkspaceModal(SFTPPreviewModalComponent, {
             size: editable ? 'xl' : 'lg', fullscreen: editable, backdrop: editable ? 'static' : true,
             keyboard: !editable, ariaLabelledBy: 'sftp-preview-title',
             beforeDismiss: () => canDismiss(),
@@ -558,8 +558,15 @@ export class SFTPPanelComponent implements OnDestroy {
         }
     }
 
+    async openDeleteModal (item: SFTPFile): Promise<void> {
+        const modal = this.tab.openWorkspaceModal(SFTPDeleteModalComponent)
+        modal.componentInstance.item = item
+        modal.componentInstance.sftp = this.sftp
+        await modal.result.catch(() => null)
+    }
+
     async openCreateDirectoryModal (): Promise<void> {
-        const modal = this.ngbModal.open(SFTPCreateDirectoryModalComponent)
+        const modal = this.tab.openWorkspaceModal(SFTPCreateDirectoryModalComponent)
         const directoryName = await modal.result.catch(() => null)
         const name = directoryName?.trim()
         if (name && (name === '.' || name === '..' || name.includes('/') || name.includes('\\') || name.includes('\0'))) {

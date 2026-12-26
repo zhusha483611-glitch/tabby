@@ -67,6 +67,9 @@ function lerpLab (t: number, a: LAB, b: LAB): LAB {
 
 function parseHexColor (hex: string): RGB {
     hex = hex.replace('#', '')
+    if (hex.length === 3 || hex.length === 4) {
+        hex = hex.split('').map(x => x + x).join('')
+    }
     return {
         r: parseInt(hex.substring(0, 2), 16),
         g: parseInt(hex.substring(2, 4), 16),
@@ -93,6 +96,11 @@ function rgbToHex (rgb: RGB): string {
  * @returns Array of 240 hex color strings for indices 16-255
  */
 export function generatePalette (colors: string[], bg: string, fg: string, harmonious: boolean): string[] {
+    // Non-hex CSS is normalized by ThemesService. Never install a corrupt palette in xterm.
+    const valid = (value: string) => typeof value === 'string' && /^#?(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value)
+    if (colors.length < 8 || ![bg, fg, ...colors.slice(0, 8)].every(valid)) {
+        return []
+    }
     const base8Lab: LAB[] = []
     for (let i = 0; i < 8; i++) {
         base8Lab.push(rgbToLab(parseHexColor(colors[i])))
@@ -120,7 +128,7 @@ export function generatePalette (colors: string[], bg: string, fg: string, harmo
             const c4 = lerpLab(tg, c0, c1)
             const c5 = lerpLab(tg, c2, c3)
             for (let bi = 0; bi < 6; bi++) {
-                if (colors[idx]) {
+                if (valid(colors[idx])) {
                     palette.push(colors[idx])
                 } else {
                     const c6 = lerpLab(bi / 5.0, c4, c5)
@@ -133,7 +141,7 @@ export function generatePalette (colors: string[], bg: string, fg: string, harmo
 
     // Grayscale ramp (indices 232-255): 24 shades
     for (let i = 0; i < 24; i++) {
-        if (colors[idx]) {
+        if (valid(colors[idx])) {
             palette.push(colors[idx])
         } else {
             const t = (i + 1) / 25.0

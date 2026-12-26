@@ -3,7 +3,7 @@ import { BehaviorSubject, filter, firstValueFrom, fromEvent, takeUntil } from 'r
 import { Injector } from '@angular/core'
 import {
     ConfigService, getCSSFontFamily, getWindows10Build, HostAppService, HotkeysService, isWindowsBuild,
-    Platform, PlatformService, TerminalColorScheme, ThemesService,
+    Platform, PlatformService, ProfilesService, TerminalColorScheme, ThemesService,
     WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
 } from 'tabby-core'
 import { Frontend, SearchOptions, SearchState } from './frontend'
@@ -399,6 +399,7 @@ export class XTermFrontend extends Frontend {
         }
         this.element = host
 
+        this.configureProfileColors(profile)
         this.xterm.open(host)
         this.opened = true
 
@@ -407,9 +408,6 @@ export class XTermFrontend extends Frontend {
         if (!this.isAttachActive()) {
             return
         }
-
-        // Just configure the colors to avoid a flash
-        this.configureColors(profile.terminalColorScheme)
 
         if (this.enableWebGL) {
             this.attachWebGLAddon()
@@ -691,15 +689,20 @@ export class XTermFrontend extends Frontend {
         this.xtermCore._scrollToBottom()
     }
 
-    private configureColors (scheme: TerminalColorScheme | null): void {
-        const appColorScheme = this.themes._getActiveColorScheme()
+    private configureProfileColors (profile: BaseTerminalProfile): void {
+        const override = this.injector.get(ProfilesService).getProfileColorScheme(profile)
+        this.configureColors(this.themes.resolveColorScheme(override))
+    }
 
-        scheme = scheme ?? appColorScheme
-
+    /** @hidden Update even unfocused panes without resizing a live PTY. */
+    configureColors (scheme: TerminalColorScheme): void {
+        const config = this.configService.store.terminal
+        this.xterm.options.minimumContrastRatio = this.themes.minimumContrastRatio
+        this.xterm.options.drawBoldTextInBrightColors = config.drawBoldTextInBrightColors
         const theme: ITheme = {
             foreground: scheme.foreground,
-            selectionBackground: scheme.selection ?? '#88888888',
-            selectionForeground: scheme.selectionForeground ?? undefined,
+            selectionBackground: scheme.selection,
+            selectionForeground: scheme.selectionForeground,
             background: getXtermBackgroundColor(this.configService, this.themes, scheme),
             cursor: scheme.cursor,
             cursorAccent: scheme.cursorAccent,
@@ -710,13 +713,15 @@ export class XTermFrontend extends Frontend {
             theme[COLOR_NAMES[i]] = scheme.colors[i]
         }
 
-        if (this.configService.store.terminal.paletteGenerate) {
+        if (config.paletteGenerate) {
             theme.extendedAnsi = generatePalette(
                 scheme.colors,
                 scheme.background,
                 scheme.foreground,
-                this.configService.store.terminal.paletteHarmonious,
+                config.paletteHarmonious,
             )
+        } else if (scheme.colors.length > 16) {
+            theme.extendedAnsi = scheme.colors.slice(16)
         }
 
         if (!deepEqual(this.configuredTheme, theme)) {
@@ -758,17 +763,15 @@ export class XTermFrontend extends Frontend {
         }
         this.xterm.options.scrollback = config.terminal.scrollbackLines
         this.xterm.options.wordSeparator = config.terminal.wordSeparator
-        this.xterm.options.drawBoldTextInBrightColors = config.terminal.drawBoldTextInBrightColors
         this.xterm.options.fontWeight = config.terminal.fontWeight
         this.xterm.options.fontWeightBold = config.terminal.fontWeightBold
-        this.xterm.options.minimumContrastRatio = config.terminal.minimumContrastRatio
         this.configuredFontSize = config.terminal.fontSize
         this.configuredLinePadding = config.terminal.linePadding
         this.setFontSize()
 
         this.copyOnSelect = config.terminal.copyOnSelect
 
-        this.configureColors(profile.terminalColorScheme)
+        this.configureProfileColors(profile)
 
         if (this.opened && config.terminal.ligatures && !this.ligaturesAddon && this.hostApp.platform !== Platform.Web) {
             this.ligaturesAddon = new LigaturesAddon()
@@ -786,10 +789,10 @@ export class XTermFrontend extends Frontend {
         return {
             ...searchOptions,
             decorations: {
-                matchOverviewRuler: '#888888',
-                activeMatchColorOverviewRuler: '#ffff00',
-                matchBackground: '#888888',
-                activeMatchBackground: '#ffff00',
+                matchOverviewRuler: this.configuredTheme.blue ?? '#888888',
+                activeMatchColorOverviewRuler: this.configuredTheme.yellow ?? '#ffff00',
+                matchBorder: `var(--theme-accent, ${this.configuredTheme.blue ?? '#888888'})`,
+                activeMatchBorder: `var(--bs-warning, ${this.configuredTheme.yellow ?? '#ffff00'})`,
             },
         }
     }

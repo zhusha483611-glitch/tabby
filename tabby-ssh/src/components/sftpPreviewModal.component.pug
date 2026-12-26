@@ -1,6 +1,6 @@
 .modal-header.align-items-start
     .preview-heading
-        .preview-label.text-info(translate) Read-only preview
+        .preview-label.text-info {{ (editing ? 'Edit file' : 'Read-only preview') | translate }}
         h4.modal-title#sftp-preview-title {{name}}
         .preview-path.text-muted {{remotePath}}
     button.btn-close(type='button', [disabled]='saving', [attr.aria-label]='"Close"|translate', (click)='requestClose()')

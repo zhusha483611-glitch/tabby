@@ -1,7 +1,7 @@
 .head
-    .d-flex.align-items-center(*ngIf='!editing')
+    .d-flex.align-items-center(*ngIf='!draft')
         strong.me-2(translate) Current color scheme
-        span {{getCurrentSchemeName()}}
+        span {{current.name || 'Custom'}}
         .me-auto
         .btn-toolbar
             button.btn.btn-secondary((click)='editScheme()')
@@ -9,67 +9,60 @@
                 span(translate) Edit
             .me-1
             button.btn.btn-danger(
-                (click)='deleteScheme(config.store.terminal[this.configKey])',
-                *ngIf='currentCustomScheme'
+                (click)='deleteScheme(current)',
+                *ngIf='selected && customColorSchemes.includes(selected)'
             )
                 i.fas.fa-trash
                 span(translate) Delete
 
-    div(*ngIf='editing')
+    div(*ngIf='draft as edit')
         .mb-3
             label(translate) Name
-            input.form-control(type='text', [(ngModel)]='config.store.terminal[this.configKey].name')
+            input.form-control(type='text', [(ngModel)]='edit.name')
 
         .mb-3
             color-picker(
-                [(model)]='config.store.terminal[this.configKey].foreground',
-                (modelChange)='config.save()',
+                [model]='edit.foreground', (modelChange)='setColor("foreground", $event)',
                 title='FG',
                 hint='Foreground'
             )
             color-picker(
-                [(model)]='config.store.terminal[this.configKey].background',
-                (modelChange)='config.save()',
+                [model]='edit.background', (modelChange)='setColor("background", $event)',
                 title='BG',
                 hint='Background'
             )
             color-picker(
-                [(model)]='config.store.terminal[this.configKey].cursor',
-                (modelChange)='config.save()',
+                [model]='edit.cursor', (modelChange)='setColor("cursor", $event)',
                 title='CU',
                 hint='Cursor color'
             )
             color-picker(
-                [(model)]='config.store.terminal[this.configKey].cursorAccent',
-                (modelChange)='config.save()',
+                [model]='edit.cursorAccent', (modelChange)='setColor("cursorAccent", $event)',
                 title='CA',
                 hint='Block cursor foreground'
             )
             color-picker(
-                [(model)]='config.store.terminal[this.configKey].selection',
-                (modelChange)='config.save()',
+                [model]='edit.selection', (modelChange)='setColor("selection", $event)',
                 title='SB',
                 hint='Selection background'
             )
             color-picker(
-                [(model)]='config.store.terminal[this.configKey].selectionForeground',
-                (modelChange)='config.save()',
+                [model]='edit.selectionForeground', (modelChange)='setColor("selectionForeground", $event)',
                 title='SF',
                 hint='Selection foreground'
             )
             color-picker(
-                *ngFor='let _ of config.store.terminal[this.configKey].colors; let idx = index; trackBy: colorsTrackBy',
-                [(model)]='config.store.terminal[this.configKey].colors[idx]',
-                (modelChange)='config.save()',
+                *ngFor='let _ of edit.colors; let idx = index; trackBy: colorsTrackBy',
+                [model]='edit.colors[idx]', (modelChange)='setColor(idx, $event)',
                 [title]='idx.toString()',
                 hint='ANSI color {{idx}}'
             )
 
-    color-scheme-preview([scheme]='config.store.terminal[this.configKey]')
+    color-scheme-preview([scheme]='draft || current')
 
-    .btn-toolbar.d-flex.mt-2(*ngIf='editing')
+    .btn-toolbar.d-flex.mt-2(*ngIf='draft')
         .me-auto
-        button.btn.btn-primary((click)='saveScheme()')
+        button.btn.btn-primary((click)='saveScheme()', [disabled]='!draft.name.trim()')
             i.fas.fa-check
             span(translate) Save
         .me-1
@@ -90,10 +83,10 @@
             .list-group-item.list-group-item-action(
                 [hidden]='filter && !scheme.name.toLowerCase().includes(filter.toLowerCase())',
                 (click)='selectScheme(scheme)',
-                [class.active]='(currentCustomScheme || currentStockScheme) === scheme'
+                [class.active]='selected === scheme'
             )
                 .d-flex.w-100.align-items-center
-                    i.fas.fa-fw([class.fa-check]='(currentCustomScheme || currentStockScheme) === scheme')
+                    i.fas.fa-fw([class.fa-check]='selected === scheme')
 
                     .ms-2
 

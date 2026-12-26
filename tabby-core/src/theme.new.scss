@@ -21,20 +21,21 @@ app-root {
                     fill-opacity: 0.75;
                 }
 
-                &:hover { background: rgba(0, 0, 0, .125) !important; }
-                &:active { background: rgba(0, 0, 0, .25) !important; }
+                &:hover { background: var(--theme-bg-less) !important; }
+                &:active { background: var(--theme-bg-less-2) !important; }
             }
 
             &>.tabs {
                 tab-header {
-                    border-left: 1px solid transparent;
-                    border-right: 1px solid transparent;
+                    border-inline-end: 1px solid var(--bs-border-color-translucent);
                     transition: 0.125s ease-out width;
                     color: var(--theme-fg-more-2);
 
-                    .index {
-                        color: var(--bs-body-color);
-                        opacity: 0.4;
+                    .index { color: var(--bs-secondary-color); }
+
+                    &:hover:not(.active) {
+                        background: var(--theme-bg-less);
+                        color: var(--theme-fg-less);
                     }
 
                     button {
@@ -47,21 +48,22 @@ app-root {
                     }
 
                     .progressbar {
-                        background: var(--bs-blue);
+                        background: var(--bs-info);
                     }
 
                     .activity-indicator {
-                        background:var(--bs-body-color);
-                        opacity: .2;
+                        background: var(--bs-info);
                     }
 
                     .current-tab-indicator {
-                        background:var(--bs-light);
+                        background: var(--theme-accent);
+                        border-radius: 0 0 3px 3px;
                     }
 
                     &.active {
                         color: var(--theme-fg);
                         background: var(--body-bg);
+                        .index { color: var(--theme-accent); }
                     }
                 }
             }
@@ -73,7 +75,9 @@ tab-body {
     background: var(--body-bg);
 }
 
-$tab-border-radius: 5px;
+$border-radius: .45rem;
+$border-radius-sm: .3rem;
+$border-radius-lg: .65rem;
 
 $modal-header-border-color:      transparent;
 $modal-footer-border-color:      transparent;
@@ -89,8 +93,17 @@ $input-bg: var(--theme-bg-more-2);
 
 body {
     background: var(--body-bg);
-    --bs-border-color: var(--theme-bg-more-2);
-    --bs-emphasis-color: var(--theme-fg-less-2);
+    color-scheme: var(--theme-color-scheme);
+}
+
+.ssh-workspace-modal {
+    color: var(--bs-body-color);
+    color-scheme: var(--theme-color-scheme);
+}
+
+.btn-close {
+    --bs-btn-close-opacity: .8;
+    --bs-btn-close-hover-opacity: 1;
 }
 
 .list-group {
@@ -105,16 +118,13 @@ body {
     --bs-list-group-action-active-bg: var(--theme-bg-more-2);
     --bs-list-group-disabled-color: var(--bs-secondary-color);
     --bs-list-group-disabled-bg: var(--bs-body-bg);
-    --bs-list-group-active-color: var(--bs-primary-color);
+    --bs-list-group-active-color: var(--bs-primary-text-emphasis);
     --bs-list-group-active-bg: var(--bs-primary-bg);
 }
 
-select.form-control {
-    --bs-form-select-background-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23646464' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
-    background-image: var(--bs-form-select-background-icon);
-    background-position: right 0.75rem center;
-    background-size: 16px 12px;
-    background-repeat: no-repeat;
+select.form-control, select.form-select {
+    appearance: auto;
+    background-image: none;
 }
 
 .nav {
@@ -127,8 +137,8 @@ select.form-control {
     --bs-nav-tabs-border-width: 2px;
     --bs-nav-tabs-border-radius: 0;
     --bs-nav-tabs-link-hover-border-color: var(--bs-body-bg);
-    --bs-nav-tabs-border-color: var(--theme-fg);
-    --bs-nav-tabs-link-active-color: var(--theme-fg);
+    --bs-nav-tabs-border-color: var(--theme-accent);
+    --bs-nav-tabs-link-active-color: var(--theme-accent);
 
     --bs-nav-tabs-link-active-bg: transparent;
     --bs-nav-tabs-link-active-border-color: transparent;
@@ -183,15 +193,23 @@ select.form-control {
 
 .dropdown-menu {
     --bs-dropdown-bg: var(--theme-bg-more);
+    --bs-dropdown-link-hover-bg: var(--theme-bg-less);
+    --bs-dropdown-link-hover-color: var(--theme-fg-less);
+    --bs-dropdown-link-active-bg: var(--theme-primary);
+    --bs-dropdown-link-active-color: var(--theme-primary-fg);
 }
 
 .progress {
     --bs-progress-height: 3px;
+    --bs-progress-bar-bg: var(--theme-accent);
+    --bs-progress-bar-color: var(--theme-primary-fg);
 }
 
 tab-body {
     terminal-toolbar {
-        background: transparent;
+        background: var(--theme-bg-more);
+        color: var(--theme-fg);
+        border-bottom: 1px solid var(--bs-border-color-translucent);
 
         .btn, .toolbar-pin-button {
             font-weight: bold;
@@ -201,7 +219,6 @@ tab-body {
 
 @each $color, $value in $theme-colors {
     .btn-#{$color} {
-        // 6c757d
         --bs-btn-bg: var(--theme-#{$color});
         --bs-btn-border-color: var(--theme-#{$color});
         --bs-btn-disabled-bg: var(--theme-#{$color});
@@ -213,19 +230,33 @@ tab-body {
         --bs-btn-active-border-color: var(--theme-#{$color});
         --bs-btn-active-bg: var(--theme-#{$color}-active-bg);
 
-        --bs-btn-focus-shadow-rgb: 130, 138, 145;
+        --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
         --bs-btn-active-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.125);
 
         --bs-btn-color: var(--theme-#{$color}-fg);
-        --bs-btn-hover-color: var(--theme-#{$color}-fg);
+        --bs-btn-hover-color: var(--theme-#{$color}-hover-fg);
         --bs-btn-active-color: var(--theme-#{$color}-active-fg);
         --bs-btn-disabled-color: var(--theme-#{$color}-fg);
     }
 
-    .alert-#{$color} {
-        --bs-alert-bg: var(--theme-#{$color}-fg);
-        --bs-alert-border-color: var(--theme-#{$color}-more);
-        --bs-alert-color: var(--theme-#{$color});
+    .btn-outline-#{$color} {
+        --bs-btn-color: var(--bs-#{$color}-color);
+        --bs-btn-disabled-color: var(--bs-#{$color}-color);
+        --bs-btn-disabled-border-color: var(--bs-#{$color}-border-subtle);
+        --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+        --bs-btn-border-color: var(--bs-#{$color}-border-subtle);
+        --bs-btn-hover-bg: var(--theme-#{$color});
+        --bs-btn-hover-color: var(--theme-#{$color}-fg);
+        --bs-btn-hover-border-color: var(--theme-#{$color});
+        --bs-btn-active-border-color: var(--theme-#{$color});
+        --bs-btn-active-bg: var(--theme-#{$color}-active-bg);
+        --bs-btn-active-color: var(--theme-#{$color}-active-fg);
+    }
+
+    .table-#{$color} {
+        --bs-table-bg: var(--bs-#{$color}-bg-subtle);
+        --bs-table-color: var(--bs-#{$color}-text-emphasis);
+        --bs-table-border-color: var(--bs-#{$color}-border-subtle);
     }
 
     .text-bg-#{$color} {
@@ -256,12 +287,13 @@ multi-hotkey-input {
     }
 
     .item:has(.duplicate) {
+        color: var(--theme-danger-fg);
         background-color: var(--bs-danger);
         border: 1px solid var(--bs-danger);
     }
 
     .add {
-        color: #777;
+        color: var(--bs-secondary-color);
         padding: 4px 10px 0;
     }
 
@@ -297,7 +329,7 @@ hotkey-input-modal {
         background: $input-bg;
 
         div {
-            background: $blue;
+            background: var(--theme-accent);
         }
     }
 }
@@ -364,13 +396,14 @@ hotkey-input-modal {
 }
 
 *::-webkit-scrollbar {
-    background: rgba(0, 0, 0, .125);
+    background: var(--theme-bg-more);
     width: 10px;
     margin: 5px;
 }
 
 *::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, .25);
+    background: rgba(var(--bs-body-color-rgb), .28);
+    border-radius: 6px;
 }
 
 *::-webkit-scrollbar-corner,
@@ -388,6 +421,7 @@ search-panel {
 
 
 .btn {
+    --bs-btn-disabled-opacity: .8;
     cursor: pointer;
     justify-content: flex-start;
     overflow: hidden;
@@ -399,6 +433,9 @@ search-panel {
 }
 
 .btn-link {
+    --bs-btn-color: var(--theme-accent);
+    --bs-btn-hover-color: var(--theme-accent);
+    --bs-btn-active-color: var(--theme-accent);
     text-decoration: none;
 }
 
@@ -410,28 +447,33 @@ ngx-colors-panel .opened {
     }
 
     .button svg {
-        fill: white;
+        fill: var(--bs-body-color);
     }
 }
 
-.text-muted {
-    opacity: .5;
-    color: var(--theme-fg) !important;
+.text-muted, .text-secondary { color: var(--bs-secondary-color) !important; }
+
+.form-check-input:checked {
+    border-color: var(--theme-primary);
+    background-color: var(--theme-primary);
 }
 
 .form-switch .form-check-input {
-    --bs-form-switch-bg: inherit;
-    border-color: var(--theme-bg-more);
-    background-color: var(--theme-bg-more-2);
+    background-size: 1.25em 100%;
+    --bs-form-switch-bg: radial-gradient(circle, var(--theme-secondary-fg) 43%, transparent 48%);
+    border-color: var(--bs-border-color);
+    background-color: var(--theme-bg-less-2);
 
     &:checked {
-        border-color: var(--theme-primary-more);
+        --bs-form-switch-bg: radial-gradient(circle, var(--theme-primary-fg) 43%, transparent 48%);
+        border-color: var(--theme-primary);
         background-color: var(--theme-primary);
     }
 }
 
-.form-control:focus {
-    border-color: var(--theme-fg-more-2);
+.form-control:focus, .form-check-input:focus, .form-select:focus {
+    border-color: var(--theme-accent);
+    box-shadow: 0 0 0 .2rem var(--bs-focus-ring-color);
 }
 
 .accordion {
@@ -445,10 +487,10 @@ start-page {
 }
 
 split-tab-spanner {
-    background: rgba(var(--bs-dark-rgb), .1);
+    background: var(--bs-border-color);
 
     &:hover, &.active {
-        background: rgba(var(--bs-dark-rgb), .2);
+        background: var(--theme-accent);
     }
 }
 

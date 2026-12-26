@@ -1,6 +1,9 @@
 :host {
     display: flex;
     flex-direction: column;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border-top: 1px solid var(--bs-border-color);
 
     > .header {
         padding: 5px 15px 0 20px;
@@ -12,7 +15,8 @@
 
     .sftp-workspace-tabs {
         align-items: center;
-        border-bottom: 1px solid rgba(white, .12);
+        background: var(--theme-bg-more, var(--bs-body-bg));
+        border-bottom: 1px solid var(--bs-border-color);
         display: flex;
         flex: none;
         gap: 1.25rem;
@@ -23,16 +27,17 @@
         background: transparent;
         border: 0;
         border-bottom: 2px solid transparent;
-        color: var(--bs-secondary-color, rgba(white, .65));
+        color: var(--bs-secondary-color, inherit);
         font-size: .8125rem;
         padding: .7rem .15rem .6rem;
 
         &:hover, &.active {
-            color: var(--bs-body-color, white);
+            color: var(--bs-body-color, inherit);
         }
 
         &.active {
-            border-bottom-color: var(--bs-primary, #5b9dff);
+            border-bottom-color: var(--theme-accent, var(--bs-primary));
+            color: var(--theme-accent, var(--bs-primary));
         }
     }
 
@@ -48,7 +53,7 @@
     }
 
     .workspace-unavailable {
-        color: var(--bs-secondary-color, rgba(white, .65));
+        color: var(--bs-secondary-color, inherit);
         padding: 1rem 1.25rem;
     }
 
@@ -106,8 +111,13 @@
     }
 
     .list-group-item-action {
-        &:hover {
-            background: rgba(white, .05);
+        &:not(.active):hover {
+            background: var(--theme-bg-less, var(--bs-secondary-bg));
+            color: var(--theme-fg-less, var(--bs-body-color));
+        }
+
+        &:hover, &.active {
+            .mode, .size, .date, .file-download { color: inherit; }
         }
     }
 
@@ -134,7 +144,7 @@
         flex: 0 1 auto;
         min-width: 0;
         font-family: monospace;
-        opacity: .5;
+        color: var(--bs-secondary-color, inherit);
         font-size: 12px;
         text-align: right;
         margin-left: 20px;
@@ -154,4 +164,5 @@
 
 .btn-link svg {
     width: 12px;
+    fill: currentColor;
 }

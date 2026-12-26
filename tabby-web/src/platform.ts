@@ -2,7 +2,7 @@ import '@vaadin/vaadin-context-menu'
 import copyToClipboard from 'copy-text-to-clipboard'
 import { Injectable, Inject } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { PlatformService, ClipboardContent, MenuItemOptions, MessageBoxOptions, MessageBoxResult, FileUpload, FileUploadOptions, FileDownload, DirectoryDownload, HTMLFileUpload, DirectoryUpload } from 'tabby-core'
+import { PlatformService, PlatformTheme, ClipboardContent, MenuItemOptions, MessageBoxOptions, MessageBoxResult, FileUpload, FileUploadOptions, FileDownload, DirectoryDownload, HTMLFileUpload, DirectoryUpload } from 'tabby-core'
 
 // eslint-disable-next-line no-duplicate-imports
 import type { ContextMenuElement, ContextMenuItem } from '@vaadin/vaadin-context-menu'
@@ -13,6 +13,8 @@ import './styles.scss'
 
 @Injectable()
 export class WebPlatformService extends PlatformService {
+    private systemLight = window.matchMedia('(prefers-color-scheme: light)')
+    private onThemeChange = () => this.themeChanged.next(this.getTheme())
     private menu: ContextMenuElement
     private contextMenuHandlers = new Map<ContextMenuItem, () => void>()
     private fileSelector: HTMLInputElement
@@ -23,6 +25,7 @@ export class WebPlatformService extends PlatformService {
         private ngbModal: NgbModal,
     ) {
         super()
+        this.systemLight.addEventListener('change', this.onThemeChange)
         this.menu = window.document.createElement('vaadin-context-menu')
         this.menu.addEventListener('item-selected', e => {
             this.contextMenuHandlers.get(e.detail.value)?.()
@@ -33,6 +36,14 @@ export class WebPlatformService extends PlatformService {
         this.fileSelector.type = 'file'
         this.fileSelector.style.visibility = 'hidden'
         document.body.appendChild(this.fileSelector)
+    }
+
+    getTheme (): PlatformTheme {
+        return this.systemLight.matches ? 'light' : 'dark'
+    }
+
+    ngOnDestroy (): void {
+        this.systemLight.removeEventListener('change', this.onThemeChange)
     }
 
     readClipboard (): string {

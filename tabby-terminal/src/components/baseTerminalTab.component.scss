@@ -2,8 +2,32 @@
     flex: auto;
     display: flex;
     flex-direction: column;
-    // overflow: hidden;
     position: relative;
+    color: var(--bs-body-color);
+    color-scheme: var(--theme-color-scheme);
+
+    .fjord-landscape {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        user-select: none;
+        color: var(--theme-accent);
+        opacity: .15;
+        mask-image: linear-gradient(115deg, transparent 24%, black 85%);
+
+        svg {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: min(100%, 980px);
+            max-height: 100%;
+        }
+
+        @media (forced-colors: active), (prefers-contrast: more) {
+            display: none;
+        }
+    }
 
     &> .content {
         flex: auto;
@@ -13,11 +37,6 @@
         margin: calc(max(0px, 30px * var(--spaciness) - 15px));
         transition: opacity ease-out 0.25s;
         opacity: 0;
-
-        div[style]:last-child {
-            background: black !important;
-            color: white !important;
-        }
     }
 
     $toolbarHeight: 40px;
@@ -49,7 +68,7 @@
         right: 34px;
         top: 5px;
         z-index: 4;
-        background: #00000047;
+        background: var(--theme-bg-more, var(--bs-body-bg));
     }
 
     &.toolbar-pinned > .terminal-toolbar-spacer {

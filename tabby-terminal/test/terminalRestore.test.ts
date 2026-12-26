@@ -54,7 +54,7 @@ it('终端交接返回后，调试快捷键只复制一次会话输出', async t
     const tab = Object.assign(Object.create(loadTerminalTab().prototype), {
         config: { store: { terminal: { bellFlashFrame: true }, hacks: {} }, enabledServices: services => enabled ? services : [] },
         hostWindow: { flashFrame () { flashes++ } }, recentInputs: '',
-        decorators: [debug], platform: {}, content: {}, hasFocus: true,
+        decorators: [debug], platform: {}, themes: { themeChanged$: rx.NEVER }, content: {}, hasFocus: true,
         session: {
             open: true, output$, binaryOutput$: rx.NEVER, destroyed$: rx.NEVER,
             releaseInitialDataBuffer: rx.noop, supportsWorkingDirectory: () => false,

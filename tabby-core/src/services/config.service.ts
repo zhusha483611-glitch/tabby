@@ -21,8 +21,9 @@ export const configMergeByDefault = (a, b) => deepmerge(a, b) // eslint-disable-
 
 const LATEST_VERSION = 1
 
-function isStructuralMember (v): v is AnyRec {
-    return v instanceof Object && !(v instanceof Array) &&
+function isStructuralMember (v, key: string): v is AnyRec {
+    // Inherited color schemes are replaceable snapshots, not mutable config sections.
+    return key !== 'terminalColorScheme' && v instanceof Object && !(v instanceof Array) &&
         Object.keys(v).length > 0 && !v.__nonStructural
 }
 
@@ -57,7 +58,7 @@ export type FullyDefined<T> = T extends object
 export class ConfigProxy<T extends AnyRec> {
     constructor (real: Partial<T>, defaults: T) {
         for (const key in defaults) {
-            if (isStructuralMember(defaults[key])) {
+            if (isStructuralMember(defaults[key], key)) {
                 if (!real[key]) {
                     real[key] = {} as any
                 }
@@ -107,7 +108,7 @@ export class ConfigProxy<T extends AnyRec> {
 
         this.__setDefaults = (newDefaults: T) => { // eslint-disable-line @typescript-eslint/unbound-method
             for (const key in defaults) {
-                if (isStructuralMember(defaults[key]) && isStructuralMember(newDefaults[key])) {
+                if (isStructuralMember(defaults[key], key) && isStructuralMember(newDefaults[key], key)) {
                     (this as any)[key].__setDefaults(newDefaults[key])
                 }
             }
@@ -126,7 +127,7 @@ export class ConfigProxy<T extends AnyRec> {
         this.__cleanup = () => { // eslint-disable-line @typescript-eslint/unbound-method
             // Trigger removal of default values
             for (const key in defaults) {
-                if (isStructuralMember(defaults[key])) {
+                if (isStructuralMember(defaults[key], key)) {
                     (this as any)[key].__cleanup()
                 } else {
                     const v = this.__getValue(key)

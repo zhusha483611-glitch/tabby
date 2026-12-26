@@ -39,6 +39,7 @@ new Function('require', 'module', 'exports', outputText)((name: string) => {
         case '../session/sftpCoordinator': return { SFTPOperationError }
         case './sshTab.component':
         case './sftpCreateDirectoryModal.component':
+        case './sftpDeleteModal.component':
         case './sftpPreviewModal.component':
         case 'tabby-core': return { DirectoryUpload: TestDirectoryUpload }
         default: return require(name)
@@ -74,7 +75,7 @@ function createPanel () {
     const host = { nativeElement: { ownerDocument: document, querySelector: () => body } }
     const config = { store: { ssh: {} }, changed$: new Subject<void>() }
     const notifications = { error: (message: string) => errors.push(message), notice: (message: string) => notices.push(message) }
-    const panel = new componentModule.exports.SFTPPanelComponent!({} as never, notifications as never, {} as never, {} as never,
+    const panel = new componentModule.exports.SFTPPanelComponent!(notifications as never, {} as never, {} as never,
         config as never, app as never, host as never, {} as never, tab as never)
     panel.session = session as never
     const init = panel.ngOnInit()
@@ -284,7 +285,7 @@ test('create-directory rejects names that escape the current remote directory', 
     calls[0].resolve([])
     await init
     const requested: string[] = []
-    ;(panel as any).ngbModal = { open: () => ({ result: Promise.resolve('../outside') }) }
+    ;(panel as any).tab.openWorkspaceModal = () => ({ result: Promise.resolve('../outside') })
     ;(panel as any).sftp.mkdir = async (p: string) => requested.push(p)
     await panel.openCreateDirectoryModal()
     assert.deepEqual(requested, [])

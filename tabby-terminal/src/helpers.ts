@@ -16,15 +16,10 @@ export function getTerminalBackgroundColor (
 ): string|null {
     const { appTheme, appColorScheme } = getActiveTerminalTheme(themes)
 
-    // Use non transparent background when:
-    // - legacy theme and user choses colorScheme based BG
-    // - or new theme but profile-specific scheme is used
-    const shouldUseCSBackground =
-        !appTheme.followsColorScheme && config.store.terminal.background === 'colorScheme'
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-        || appTheme.followsColorScheme && scheme?.name !== appColorScheme.name
-
-    return shouldUseCSBackground && scheme ? scheme.background : null
+    if (!appTheme.followsColorScheme) {
+        return config.store.terminal.background === 'colorScheme' ? (scheme ?? appColorScheme).background : null
+    }
+    return scheme && scheme.background.toLowerCase() !== appColorScheme.background.toLowerCase() ? scheme.background : null
 }
 
 export function getXtermBackgroundColor (
@@ -32,19 +27,15 @@ export function getXtermBackgroundColor (
     themes: ThemesService,
     scheme: TerminalColorScheme | null,
 ): string {
-    const configuredBackground = getTerminalBackgroundColor(config, themes, scheme)
-    if (configuredBackground) {
-        return configuredBackground
-    }
-
-    // Keep terminal surface transparent when window vibrancy is enabled,
-    // so the OS acrylic/blur effect is visible inside the terminal area too.
-    if (config.store.appearance?.vibrancy) {
-        return '#00000000'
-    }
-
     const { appTheme, appColorScheme } = getActiveTerminalTheme(themes)
-    return appTheme.followsColorScheme ? appColorScheme.background : appTheme.terminalBackground
+    const effective = scheme ?? appColorScheme
+    const configured = getTerminalBackgroundColor(config, themes, scheme)
+    const background = configured ?? (appTheme.followsColorScheme ? appColorScheme.background : appTheme.terminalBackground)
+    // Preserve the RGB channels for xterm's contrast, selection and reverse-video calculations.
+    if (appTheme.followsColorScheme && effective.backgroundPattern === 'fjord' || !configured && config.store.appearance.vibrancy) {
+        return /^#[\da-f]{6}/i.test(background) ? background.slice(0, 7) + '00' : '#00000000'
+    }
+    return background
 }
 
 export function normalizePasteLineEndings (data: string): string {

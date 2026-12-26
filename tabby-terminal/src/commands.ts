@@ -4,11 +4,12 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import slugify from 'slugify'
 import { v4 as uuidv4 } from 'uuid'
 
-import { CommandProvider, Command, CommandLocation, TranslateService, CommandContext, PromptModalComponent, PartialProfile, Profile, ConfigService, NotificationsService, SplitTabComponent, HostAppService, Platform } from 'tabby-core'
+import { CommandProvider, Command, CommandLocation, TranslateService, CommandContext, PromptModalComponent, PartialProfile, ConfigService, NotificationsService, SplitTabComponent, HostAppService, Platform } from 'tabby-core'
 
 import { ConnectableTerminalTabComponent } from './api/connectableTerminalTab.component'
 import { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
 import { TerminalContextMenuItemProvider } from './api/contextMenuProvider'
+import { BaseTerminalProfile } from './api/interfaces'
 import { MultifocusService } from './services/multifocus.service'
 
 /** @hidden */
@@ -115,7 +116,7 @@ export class TerminalCommandProvider extends CommandProvider {
                         options.cwd = cwd
                     }
 
-                    const profile: PartialProfile<Profile> = {
+                    const profile: PartialProfile<BaseTerminalProfile> = {
                         type: tab.profile.type,
                         name,
                         options,
@@ -125,6 +126,10 @@ export class TerminalCommandProvider extends CommandProvider {
                     profile.group = tab.profile.group
                     profile.icon = tab.profile.icon
                     profile.color = tab.profile.color
+                    const scheme = tab.profileColorScheme
+                    if (scheme) {
+                        profile.terminalColorScheme = structuredClone(scheme)
+                    }
                     profile.disableDynamicTitle = tab.profile.disableDynamicTitle
                     profile.behaviorOnSessionEnd = tab.profile.behaviorOnSessionEnd
 

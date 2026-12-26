@@ -10,7 +10,8 @@ import { TelnetProfile, TelnetSession } from '../session'
 @Component({
     selector: 'telnet-tab',
     template: `${BaseTerminalTabComponent.template} ${require('./telnetTab.component.pug')}`,
-    styleUrls: ['./telnetTab.component.scss', ...BaseTerminalTabComponent.styles],
+    styleUrls: ['./telnetTab.component.scss'],
+    styles: BaseTerminalTabComponent.styles,
     animations: BaseTerminalTabComponent.animations,
 })
 export class TelnetTabComponent extends ConnectableTerminalTabComponent<TelnetProfile> {

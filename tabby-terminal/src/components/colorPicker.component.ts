@@ -7,7 +7,7 @@ import { Component, Input, Output, EventEmitter } from '@angular/core'
     styleUrls: ['./colorPicker.component.scss'],
 })
 export class ColorPickerComponent {
-    @Input() model: string
+    @Input() model?: string
     @Input() title: string
     @Input() hint: string
     @Output() modelChange = new EventEmitter<string>()

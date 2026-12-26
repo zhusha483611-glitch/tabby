@@ -1,5 +1,5 @@
 app-root {
-  background: #1D272D;
+  background: #101c2b;
 }
 
 .preload-logo {
@@ -11,8 +11,7 @@ app-root {
   height: 100vh;
   display: flex;
   animation: 0.5s ease-out fadeIn;
-  background-image: radial-gradient(#3a66820a 0%,  #000e17 30%, black 100%);
-  background-color: black;
+  background: radial-gradient(ellipse at 50% 42%, #18364b, #101c2b 60%, #0b1421);
 
   &>div {
     width: 200px;
@@ -27,7 +26,7 @@ app-root {
 
       .bar {
         transition: 1s ease-out width;
-        background: #a1c5e4;
+        background: #65e2cf;
         height: 3px;
         box-shadow: 0 0 2px #ffffff1f;
       }
@@ -54,7 +53,7 @@ app-root {
 
 
 .tabby-title {
-  color: #a1c5e4;
+  color: #dce9f4;
   font-family: 'Source Sans Pro';
   text-align: center;
   font-weight: normal;
@@ -62,6 +61,6 @@ app-root {
   margin: 0;
 
   sup {
-      color: #842fe0;
+      color: #79baff;
   }
 }

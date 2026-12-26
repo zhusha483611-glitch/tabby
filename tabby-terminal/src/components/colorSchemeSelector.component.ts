@@ -2,8 +2,9 @@
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 
 import { Component, Inject, Input, ChangeDetectionStrategy, ChangeDetectorRef, HostBinding, Output, EventEmitter } from '@angular/core'
-import { ConfigService, TerminalColorScheme } from 'tabby-core'
-import { TerminalColorSchemeProvider } from '../api/colorSchemeProvider'
+import deepEqual from 'deep-equal'
+import { BaseComponent, ConfigService, normalizeColorScheme, TerminalColorScheme } from 'tabby-core'
+import { loadColorSchemes, schemeList, TerminalColorSchemeProvider } from '../api/colorSchemeProvider'
 
 _('Search color schemes')
 
@@ -20,11 +21,13 @@ _('Search color schemes')
     `],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ColorSchemeSelectorComponent {
+export class ColorSchemeSelectorComponent extends BaseComponent {
+    private stockColorSchemes: TerminalColorScheme[] = []
     allColorSchemes: TerminalColorScheme[] = []
+    selected?: TerminalColorScheme
     filter = ''
 
-    @Input() model?: TerminalColorScheme
+    @Input() model?: TerminalColorScheme|null
     @Output() modelChange = new EventEmitter<TerminalColorScheme|undefined>()
 
     @HostBinding('class.content-box') true
@@ -33,20 +36,28 @@ export class ColorSchemeSelectorComponent {
         @Inject(TerminalColorSchemeProvider) private colorSchemeProviders: TerminalColorSchemeProvider[],
         private changeDetector: ChangeDetectorRef,
         public config: ConfigService,
-    ) { }
+    ) {
+        super()
+        this.subscribeUntilDestroyed(config.changed$, () => this.update())
+    }
 
     async ngOnInit () {
-        const stockColorSchemes = (await Promise.all(this.config.enabledServices(this.colorSchemeProviders).map(x => x.getSchemes()))).reduce((a, b) => a.concat(b))
-        stockColorSchemes.sort((a, b) => a.name.localeCompare(b.name))
-        const customColorSchemes = this.config.store.terminal.customColorSchemes
+        this.stockColorSchemes = await loadColorSchemes(this.config.enabledServices(this.colorSchemeProviders))
+        this.update()
+    }
 
-        this.allColorSchemes = customColorSchemes.concat(stockColorSchemes)
+    private update () {
+        this.allColorSchemes = schemeList(this.config.store.terminal.customColorSchemes).concat(this.stockColorSchemes)
+        this.ngOnChanges()
+    }
+
+    ngOnChanges () {
+        const model = this.model && normalizeColorScheme(this.model)
+        this.selected = this.allColorSchemes.find(x => x.name === model?.name && deepEqual(x, model))
         this.changeDetector.markForCheck()
     }
 
     selectScheme (scheme: TerminalColorScheme|undefined) {
-        this.model = scheme
-        this.modelChange.emit(scheme)
-        this.changeDetector.markForCheck()
+        this.modelChange.emit(scheme && normalizeColorScheme(scheme))
     }
 }

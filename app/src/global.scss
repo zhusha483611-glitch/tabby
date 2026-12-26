@@ -65,7 +65,7 @@ a, button {
 
         .description {
             font-size: 13px;
-            opacity: .5;
+            color: var(--bs-secondary-color, inherit);
         }
     }
 
@@ -93,7 +93,7 @@ input[type=range] {
         display: block;
         height: 12px;
         width: 12px;
-        background: #aaa;
+        background: var(--theme-accent, #aaa);
         border-radius: 6px;
         cursor: pointer;
         margin-top: -4px;
@@ -101,11 +101,11 @@ input[type=range] {
         transition: 0.25s background;
 
         &:hover {
-            background: #777;
+            background: var(--theme-fg, #777);
         }
 
         &:active {
-            background: #666;
+            background: var(--theme-primary, #666);
         }
     }
 
@@ -116,7 +116,7 @@ input[type=range] {
 
     @mixin track() {
         height: 4px;
-        background: #111;
+        background: var(--bs-border-color, #111);
         margin: 3px 0 0;
         box-sizing: border-box;
     }

@@ -3,7 +3,7 @@ import { Spinner } from 'cli-spinner'
 import colors from 'ansi-colors'
 import { NgZone, OnInit, OnDestroy, Injector, ViewChild, HostBinding, Input, ElementRef, InjectFlags, Component } from '@angular/core'
 import { trigger, transition, style, animate, AnimationTriggerMetadata } from '@angular/animations'
-import { AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform, LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService, ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService } from 'tabby-core'
+import { AppService, ConfigService, ProfilesService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform, LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService, ResettableTimeout, TranslateService, ThemesService, TerminalColorScheme, FullyDefined, CommandLocation, CommandService } from 'tabby-core'
 
 import { BaseSession } from '../session'
 import { DetachedTerminalSession, prepareHandoff, SessionHandoff } from './detachedSession'
@@ -91,6 +91,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     /** @hidden */
     @HostBinding('style.background-color') backgroundColor: string|null = null
+    showFjord = false
 
     /** @hidden */
     @HostBinding('class.toolbar-enabled') enableToolbar = false
@@ -315,8 +316,11 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             this.frontend?.focus()
         })
 
-        this.subscribeUntilDestroyed(this.platform.themeChanged$, () => {
-            this.configure()
+        this.subscribeUntilDestroyed(this.themes.themeChanged$, () => {
+            const scheme = this.updatePaneTheme()
+            if (this.frontend instanceof XTermFrontend) {
+                this.frontend.configureColors(scheme)
+            }
         })
 
         const cls: new (..._) => Frontend = shouldUseWebGL(
@@ -667,8 +671,20 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
      */
     configure (): void {
         this.frontend?.configure(this.profile)
+        this.updatePaneTheme()
+    }
 
-        this.backgroundColor = getTerminalBackgroundColor(this.config, this.themes, this.profile.terminalColorScheme)
+    /** @hidden */
+    get profileColorScheme (): TerminalColorScheme|null {
+        return this.injector.get(ProfilesService).getProfileColorScheme(this.profile)
+    }
+
+    private updatePaneTheme () {
+        const scheme = this.themes.resolveColorScheme(this.profileColorScheme)
+        this.themes.applyPaneTheme(this.element.nativeElement, scheme)
+        this.backgroundColor = getTerminalBackgroundColor(this.config, this.themes, scheme)
+        this.showFjord = scheme.backgroundPattern === 'fjord' && !!this.themes.findCurrentTheme().followsColorScheme
+        return scheme
     }
 
     zoomIn (): void {

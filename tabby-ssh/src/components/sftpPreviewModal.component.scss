@@ -32,7 +32,8 @@
 }
 
 .preview-body {
-    background: rgba(0, 0, 0, .16);
+    background: var(--theme-bg-more, var(--bs-body-bg));
+    color: var(--bs-body-color);
     max-height: 65vh;
     overflow: auto;
 }
@@ -50,10 +51,11 @@
     min-height: 55vh;
     width: 100%;
     resize: vertical;
-    border: 1px solid rgba(white, .12);
+    border: 1px solid var(--bs-border-color);
     border-radius: .25rem;
-    background: rgba(black, .24);
-    color: inherit;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    caret-color: var(--theme-accent, var(--bs-primary));
     font-family: var(--sftp-preview-mono);
     font-size: .875rem;
     line-height: 1.6;

@@ -7,7 +7,7 @@ export abstract class TerminalColorSchemeProvider {
     abstract getSchemes (): Promise<TerminalColorScheme[]>
 }
 
-export function schemeList (schemes: TerminalColorScheme[]): TerminalColorScheme[] {
+export function schemeList (schemes: unknown): TerminalColorScheme[] {
     return Array.isArray(schemes) ? schemes.filter(s => typeof s?.name === 'string').map(s => normalizeColorScheme(s)) : []
 }
 

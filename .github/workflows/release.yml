@@ -14,7 +14,7 @@ jobs:
       - name: Install package validators
         run: |
           sudo apt-get update
-          sudo apt-get install -y file libarchive-tools rpm zstd
+          sudo apt-get install -y file libarchive-tools rpm
       - name: Verify packages and publish stable release
         working-directory: packages
         shell: bash
@@ -38,8 +38,8 @@ jobs:
               *.deb) test "$(dpkg-deb -f "$file" Version)" = "$version" ;;
               *.rpm) test "$(rpm -qp --qf '%{VERSION}' "$file")" = "$version" ;;
               *.pacman)
-                zstd -t "$file"
-                bsdtar -xOf "$file" .PKGINFO | grep -Fx "pkgname = tabby"
+                bsdtar -tf "$file" >/dev/null
+                bsdtar -xOf "$file" .PKGINFO | grep -Fx "pkgname = tabby-terminal"
                 bsdtar -xOf "$file" .PKGINFO | grep -Eq "^pkgver = ${version}(-|$)" ;;
               *.exe) file -b "$file" | grep -Eq '^PE32(\\+)? executable' ;;
               *.zip) unzip -tq "$file" ;;

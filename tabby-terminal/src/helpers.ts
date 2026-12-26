@@ -31,8 +31,9 @@ export function getXtermBackgroundColor (
     const effective = scheme ?? appColorScheme
     const configured = getTerminalBackgroundColor(config, themes, scheme)
     const background = configured ?? (appTheme.followsColorScheme ? appColorScheme.background : appTheme.terminalBackground)
+    const showFjord = appTheme.followsColorScheme === true && effective.backgroundPattern === 'fjord'
     // Preserve the RGB channels for xterm's contrast, selection and reverse-video calculations.
-    if (appTheme.followsColorScheme && effective.backgroundPattern === 'fjord' || !configured && config.store.appearance.vibrancy) {
+    if (showFjord || !configured && config.store.appearance.vibrancy) {
         return /^#[\da-f]{6}/i.test(background) ? background.slice(0, 7) + '00' : '#00000000'
     }
     return background

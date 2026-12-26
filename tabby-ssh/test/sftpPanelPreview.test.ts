@@ -15,6 +15,11 @@ const { outputText } = ts.transpileModule(source, { compilerOptions: {
 } })
 const componentModule: { exports: { SFTPPanelComponent?: typeof SFTPPanelComponent } } = { exports: {} }
 const decorator = () => () => undefined
+class TestDirectoryUpload {
+    constructor (private name: string, private children: unknown[]) { }
+    getName (): string { return this.name }
+    getChildrens (): any[] { return this.children }
+}
 const require = createRequire(import.meta.url)
 // Exercise the real polling component with Angular decorators, the host view, and SFTP replaced at the boundaries.
 // eslint-disable-next-line @typescript-eslint/no-implied-eval
@@ -35,7 +40,7 @@ new Function('require', 'module', 'exports', outputText)((name: string) => {
         case './sshTab.component':
         case './sftpCreateDirectoryModal.component':
         case './sftpPreviewModal.component':
-        case 'tabby-core': return {}
+        case 'tabby-core': return { DirectoryUpload: TestDirectoryUpload }
         default: return require(name)
     }
 }, componentModule, componentModule.exports)
@@ -49,6 +54,7 @@ const item = (name: string, parent = '/') : SFTPFile => ({
 function createPanel () {
     const closed$ = new Subject<void>()
     const errors: string[] = []
+    const notices: string[] = []
     const calls: { path: string, signal: AbortSignal, queue: boolean, resolve: (files: SFTPFile[]) => void, reject: (error: Error) => void }[] = []
     const sftp = {
         coordinator: { generation: 1 }, owner: {}, closed$,
@@ -67,12 +73,12 @@ function createPanel () {
     const document = { hidden: false, defaultView: { requestAnimationFrame: (cb: () => void) => frames.push(cb) } }
     const host = { nativeElement: { ownerDocument: document, querySelector: () => body } }
     const config = { store: { ssh: {} }, changed$: new Subject<void>() }
-    const notifications = { error: (message: string) => errors.push(message) }
+    const notifications = { error: (message: string) => errors.push(message), notice: (message: string) => notices.push(message) }
     const panel = new componentModule.exports.SFTPPanelComponent!({} as never, notifications as never, {} as never, {} as never,
         config as never, app as never, host as never, {} as never, tab as never)
     panel.session = session as never
     const init = panel.ngOnInit()
-    return { panel, init, calls, errors, app, tab, otherTab, split, frames, body }
+    return { panel, init, calls, errors, notices, app, tab, otherTab, split, frames, body }
 }
 
 test('visible split-pane polling retains filters and scroll, and coalesces manual refreshes', async t => {
@@ -205,6 +211,19 @@ test('download button failures are reported instead of escaping as rejected prom
     assert.deepEqual(errors, ['download failed'])
 })
 
+test('download button waits for SFTP read failures and reports them', async t => {
+    const { panel, init, calls, errors } = createPanel()
+    t.after(() => panel.ngOnDestroy())
+    await drain()
+    calls[0].resolve([])
+    await init
+    const failure = new Error('remote read failed')
+    ;(panel as any).platform = { startDownload: async () => ({}) }
+    ;(panel as any).sftp.download = async () => { throw failure }
+    await panel.downloadFromButton(item('failed.txt'))
+    assert.deepEqual(errors, ['remote read failed'])
+})
+
 test('disconnected rows do not build or open a context menu', async t => {
     const { panel, init, calls } = createPanel()
     t.after(() => panel.ngOnDestroy())
@@ -256,6 +275,168 @@ test('text edit eligibility matches the preview loader supported extensions', ()
     }
     assert.equal(isEditable({ ...item('directory.txt'), isDirectory: true }), false)
     assert.equal(isEditable({ ...item('link.txt'), isSymlink: true }), false)
+})
+
+test('create-directory rejects names that escape the current remote directory', async t => {
+    const { panel, init, calls, errors } = createPanel()
+    t.after(() => panel.ngOnDestroy())
+    await drain()
+    calls[0].resolve([])
+    await init
+    const requested: string[] = []
+    ;(panel as any).ngbModal = { open: () => ({ result: Promise.resolve('../outside') }) }
+    ;(panel as any).sftp.mkdir = async (p: string) => requested.push(p)
+    await panel.openCreateDirectoryModal()
+    assert.deepEqual(requested, [])
+    assert.deepEqual(errors, ['Directory name must be a single path component'])
+})
+
+test('multi-file upload limits active transfers and reports every failure', async t => {
+    const { panel, init, calls, errors } = createPanel()
+    t.after(() => panel.ngOnDestroy())
+    await drain()
+    calls[0].resolve([])
+    await init
+    const pending: (() => void)[] = []
+    let active = 0
+    let maximum = 0
+    ;(panel as any).platform = { startUpload: async () => [0, 1, 2, 3].map(n => ({ getName: () => `${n}.txt` })) }
+    ;(panel as any).sftp.upload = async (p: string) => {
+        active++
+        maximum = Math.max(maximum, active)
+        await new Promise<void>(resolve => pending.push(resolve))
+        active--
+        if (p.endsWith('1.txt') || p.endsWith('3.txt')) { throw new Error(`failed ${p}`) }
+    }
+    const uploading = panel.upload()
+    await drain()
+    assert.equal(maximum, 2)
+    pending.shift()?.()
+    pending.shift()?.()
+    await drain()
+    pending.shift()?.()
+    pending.shift()?.()
+    await uploading
+    assert.equal(maximum, 2)
+    assert.deepEqual(errors, ['failed /1.txt', 'failed /3.txt'])
+})
+
+test('folder upload keeps its original base path and only ignores mkdir when stat confirms a directory', async t => {
+    const { panel, init, calls } = createPanel()
+    t.after(() => panel.ngOnDestroy())
+    await drain()
+    calls[0].resolve([])
+    await init
+    const seen: string[] = []
+    const directories: string[] = []
+    const child = new TestDirectoryUpload('nested', [{ getName: () => 'file.txt' }])
+    ;(panel as any).sftp.mkdir = async (p: string) => { directories.push(p); panel.path = '/changed'; throw new Error('already exists') }
+    ;(panel as any).sftp.stat = async () => ({ isDirectory: true })
+    ;(panel as any).sftp.upload = async (p: string) => { seen.push(p) }
+    await panel.uploadOneFolder(new TestDirectoryUpload('root', [child, new TestDirectoryUpload('empty', [])]))
+    assert.deepEqual(seen, ['/nested/file.txt'])
+    assert.deepEqual(directories, ['/nested', '/empty'])
+})
+
+test('folder upload surfaces a failed mkdir for an empty directory', async t => {
+    const { panel, init, calls } = createPanel()
+    t.after(() => panel.ngOnDestroy())
+    await drain()
+    calls[0].resolve([])
+    await init
+    ;(panel as any).sftp.mkdir = async () => { throw new Error('permission denied') }
+    ;(panel as any).sftp.stat = async () => { throw new Error('permission denied') }
+    await assert.rejects(panel.uploadOneFolder(new TestDirectoryUpload('root', [new TestDirectoryUpload('empty', [])])), /permission denied/)
+})
+
+test('recursive folder download lists once, skips symlinks, and cancels active child on parent cancellation', async t => {
+    const { panel, init, calls, notices } = createPanel()
+    t.after(() => panel.ngOnDestroy())
+    await drain()
+    calls[0].resolve([])
+    await init
+    const symlink = { ...item('link'), isSymlink: true }
+    const file = item('file.txt')
+    let listings = 0
+    let cancelled = 0
+    const downloaded: SFTPFile[] = []
+    let totalSizeAtStart = 0
+    let cancelledState = false
+    let downloadSignal: AbortSignal|undefined = undefined
+    ;(panel as any).sftp = {
+        close: async () => undefined,
+        readdir: async () => { listings++; return [symlink, file] },
+        download: async (_path: string, _child: unknown, options: { signal: AbortSignal }) => {
+            downloaded.push(file)
+            downloadSignal = options.signal
+            await new Promise<void>((_resolve, reject) => options.signal.addEventListener('abort', () => reject(new Error('Download cancelled')), { once: true }))
+        },
+    }
+    const directory: any = {
+        setStatus: () => undefined, setCompleted: () => undefined, setTotalSize: (size: number) => { totalSizeAtStart = size },
+        close: () => undefined, cancel: () => { cancelledState = true }, isCancelled: () => cancelledState,
+        createFile: async () => ({ cancel: () => { cancelled++ } }),
+        createDirectory: async () => undefined,
+    }
+    const folder = { ...item('folder'), isDirectory: true }
+    ;(panel as any).platform = { startDownloadDirectory: async () => directory }
+    const downloading = panel.downloadFolder(folder)
+    await drain()
+    cancelledState = true
+    await assert.rejects(downloading)
+    assert.equal(listings, 1)
+    assert.equal(downloaded.length, 1)
+    assert.equal(downloadSignal?.aborted, true)
+    assert.equal(cancelled, 0, 'SFTP download owns and closes the child transfer after signal abort')
+    assert.equal(totalSizeAtStart, 5)
+    assert.deepEqual(notices, [])
+})
+
+test('successful folder download reports skipped symlinks once', async t => {
+    const { panel, init, calls, notices } = createPanel()
+    t.after(() => panel.ngOnDestroy())
+    await drain()
+    calls[0].resolve([])
+    await init
+    ;(panel as any).sftp = { close: async () => undefined, readdir: async () => [{ ...item('link'), isSymlink: true }] }
+    ;(panel as any).platform = { startDownloadDirectory: async () => ({
+        setStatus: () => undefined, setCompleted: () => undefined, setTotalSize: () => undefined,
+        close: () => undefined, cancel: () => undefined, isCancelled: () => false,
+        createDirectory: async () => undefined, createFile: async () => undefined,
+    }) }
+
+    await panel.downloadFolder({ ...item('folder'), isDirectory: true })
+    assert.deepEqual(notices, ['1 symbolic link(s) were skipped'])
+})
+
+test('cancelling a folder download aborts an active remote directory listing', async t => {
+    const { panel, init, calls } = createPanel()
+    t.after(() => panel.ngOnDestroy())
+    await drain()
+    calls[0].resolve([])
+    await init
+    let cancelled = false
+    let signal: AbortSignal|undefined = undefined
+    const directory: any = {
+        setStatus: () => undefined, setCompleted: () => undefined, setTotalSize: () => undefined,
+        close: () => undefined, cancel: () => { cancelled = true }, isCancelled: () => cancelled,
+        createFile: async () => undefined, createDirectory: async () => undefined,
+    }
+    ;(panel as any).sftp = {
+        owner: {},
+        close: async () => undefined,
+        readdir: async (_path: string, options: { signal: AbortSignal }) => {
+            signal = options.signal
+            await new Promise<void>((_resolve, reject) => options.signal.addEventListener('abort', () => reject(new Error('Download cancelled')), { once: true }))
+            return []
+        },
+    }
+    ;(panel as any).platform = { startDownloadDirectory: async () => directory }
+    const downloading = panel.downloadFolder({ ...item('folder'), isDirectory: true })
+    await new Promise<void>(resolve => setImmediate(resolve))
+    cancelled = true
+    await assert.rejects(downloading, /Download cancelled/)
+    assert.equal(signal?.aborted, true)
 })
 
 test('switching workspace views stops file polling and returning refreshes the listing', async t => {

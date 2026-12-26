@@ -481,12 +481,15 @@ export class SFTPPanelComponent implements OnDestroy {
             return
         }
         this.closePreview()
+        let canDismiss = () => true
         const modal = this.ngbModal.open(SFTPPreviewModalComponent, {
             size: editable ? 'xl' : 'lg', fullscreen: editable, backdrop: editable ? 'static' : true,
             keyboard: !editable, ariaLabelledBy: 'sftp-preview-title',
+            beforeDismiss: () => canDismiss(),
         })
         this.previewModal = modal
         const component: SFTPPreviewModalComponent = modal.componentInstance
+        canDismiss = () => component.canDismiss()
         component.load(item.name, item.fullPath, {
             stat: async ({ signal, deadline, queue }) => {
                 // Native stat follows links; refuse a symlink identified by the directory listing.
@@ -524,10 +527,7 @@ export class SFTPPanelComponent implements OnDestroy {
     }
 
     private closePreview (): void {
-        const modal = this.previewModal
-        this.previewModal = undefined
-        modal?.componentInstance?.preview?.close()
-        modal?.dismiss()
+        this.previewModal?.dismiss()
     }
 
     async downloadItem (item: SFTPFile): Promise<void> {
@@ -561,10 +561,15 @@ export class SFTPPanelComponent implements OnDestroy {
     async openCreateDirectoryModal (): Promise<void> {
         const modal = this.ngbModal.open(SFTPCreateDirectoryModalComponent)
         const directoryName = await modal.result.catch(() => null)
-        if (directoryName?.trim()) {
-            this.sftp.mkdir(path.join(this.path, directoryName)).then(() => {
+        const name = directoryName?.trim()
+        if (name && (name === '.' || name === '..' || name.includes('/') || name.includes('\\') || name.includes('\0'))) {
+            this.notifications.error('Directory name must be a single path component')
+        } else if (name) {
+            const basePath = this.path
+            const directoryPath = path.join(basePath, name)
+            this.sftp.mkdir(directoryPath).then(() => {
                 this.notifications.notice('The directory was created successfully')
-                this.navigate(path.join(this.path, directoryName))
+                this.navigate(directoryPath)
             }).catch(() => {
                 this.notifications.error('The directory could not be created')
             })
@@ -573,7 +578,18 @@ export class SFTPPanelComponent implements OnDestroy {
 
     async upload (): Promise<void> {
         const transfers = await this.platform.startUpload({ multiple: true })
-        await Promise.all(transfers.map(t => this.uploadOne(t)))
+        let next = 0
+        const workers = Array.from({ length: Math.min(2, transfers.length) }, async () => {
+            while (next < transfers.length) {
+                const transfer = transfers[next++]
+                try {
+                    await this.uploadOne(transfer)
+                } catch (error) {
+                    this.notifications.error(error instanceof Error ? error.message : String(error))
+                }
+            }
+        })
+        await Promise.all(workers)
     }
 
     async uploadFolder (): Promise<void> {
@@ -581,21 +597,21 @@ export class SFTPPanelComponent implements OnDestroy {
         await this.uploadOneFolder(transfer)
     }
 
-    async uploadOneFolder (transfer: DirectoryUpload, accumPath = ''): Promise<void> {
-        const savedPath = this.path
+    async uploadOneFolder (transfer: DirectoryUpload, accumPath = '', basePath = this.path): Promise<void> {
         for(const t of transfer.getChildrens()) {
             if (t instanceof DirectoryUpload) {
+                const directoryPath = path.join(basePath, accumPath, t.getName())
                 try {
-                    await this.sftp.mkdir(path.posix.join(this.path, accumPath, t.getName()))
-                } catch {
-                    // Intentionally ignoring errors from making duplicate dirs.
+                    await this.sftp.mkdir(directoryPath)
+                } catch (error) {
+                    if (!(await this.sftp.stat(directoryPath)).isDirectory) { throw error }
                 }
-                await this.uploadOneFolder(t, path.posix.join(accumPath, t.getName()))
+                await this.uploadOneFolder(t, path.join(accumPath, t.getName()), basePath)
             } else {
-                await this.sftp.upload(path.posix.join(this.path, accumPath, t.getName()), t)
+                await this.sftp.upload(path.join(basePath, accumPath, t.getName()), t)
             }
         }
-        if (this.path === savedPath) {
+        if (this.path === basePath) {
             this.refreshAfterUpload()
         }
     }
@@ -622,52 +638,51 @@ export class SFTPPanelComponent implements OnDestroy {
         if (!transfer) {
             return
         }
-        this.sftp.download(itemPath, transfer)
+        await this.sftp.download(itemPath, transfer)
     }
 
     async downloadFolder (folder: SFTPFile): Promise<void> {
+        let transfer: DirectoryDownload|null = null
         try {
-            const transfer = await this.platform.startDownloadDirectory(folder.name, 0)
+            transfer = await this.platform.startDownloadDirectory(folder.name, 0)
             if (!transfer) {
                 return
             }
 
-            // Start background size calculation and download simultaneously
-            const sizeCalculationPromise = this.calculateFolderSizeAndUpdate(folder, transfer)
-            const downloadPromise = this.downloadFolderRecursive(folder, transfer, '')
-
+            const controller = new AbortController()
+            const cancellationTimer = setInterval(() => {
+                if (transfer!.isCancelled()) {
+                    controller.abort()
+                }
+            }, 50)
+            let result = { size: 0, skippedSymlinks: 0 }
             try {
-                await Promise.all([sizeCalculationPromise, downloadPromise])
-                transfer.setStatus('')
-                transfer.setCompleted(true)
-            } catch (error) {
-                transfer.cancel()
-                throw error
+                result = await this.downloadFolderRecursive(folder, transfer, '', { size: 0, skippedSymlinks: 0 }, controller.signal)
             } finally {
-                transfer.close()
+                clearInterval(cancellationTimer)
+            }
+            transfer.setStatus('')
+            transfer.setCompleted(true)
+            transfer.close()
+            if (result.skippedSymlinks) {
+                this.notifications.notice(`${result.skippedSymlinks} symbolic link(s) were skipped`)
             }
         } catch (error) {
+            transfer?.cancel()
+            transfer?.close()
             this.notifications.error(`Failed to download folder: ${error.message}`)
             throw error
         }
     }
 
-    private async calculateFolderSizeAndUpdate (folder: SFTPFile, transfer: DirectoryDownload) {
-        let totalSize = 0
-        const items = await this.sftp.readdir(folder.fullPath)
-        for (const item of items) {
-            if (item.isDirectory) {
-                totalSize += await this.calculateFolderSizeAndUpdate(item, transfer)
-            } else {
-                totalSize += item.size
-            }
-            transfer.setTotalSize(totalSize)
+    private async downloadFolderRecursive (folder: SFTPFile, transfer: DirectoryDownload, relativePath: string, total: { size: number, skippedSymlinks: number }, signal: AbortSignal): Promise<typeof total> {
+        if (transfer.isCancelled()) {
+            throw new Error('Download cancelled')
         }
-        return totalSize
-    }
-
-    private async downloadFolderRecursive (folder: SFTPFile, transfer: DirectoryDownload, relativePath: string): Promise<void> {
-        const items = await this.sftp.readdir(folder.fullPath)
+        const items = await this.sftp.readdir(folder.fullPath, this.operationOptions(signal, Date.now() + 24 * 60 * 60 * 1000, true))
+        if (transfer.isCancelled()) {
+            throw new Error('Download cancelled')
+        }
 
         for (const item of items) {
             if (transfer.isCancelled()) {
@@ -677,14 +692,29 @@ export class SFTPPanelComponent implements OnDestroy {
             const itemRelativePath = relativePath ? `${relativePath}/${item.name}` : item.name
 
             transfer.setStatus(itemRelativePath)
-            if (item.isDirectory) {
+            if (item.isSymlink) {
+                total.skippedSymlinks++
+                continue
+            } else if (item.isDirectory) {
                 await transfer.createDirectory(itemRelativePath)
-                await this.downloadFolderRecursive(item, transfer, itemRelativePath)
+                await this.downloadFolderRecursive(item, transfer, itemRelativePath, total, signal)
             } else {
+                total.size += item.size
+                transfer.setTotalSize(total.size)
                 const fileDownload = await transfer.createFile(itemRelativePath, item.mode, item.size)
-                await this.sftp.download(item.fullPath, fileDownload)
+                if (transfer.isCancelled()) {
+                    fileDownload.cancel()
+                    throw new Error('Download cancelled')
+                }
+                const download = this.sftp.download(item.fullPath, fileDownload,
+                    this.operationOptions(signal, Date.now() + 24 * 60 * 60 * 1000, true))
+                await download
+                if (transfer.isCancelled()) {
+                    throw new Error('Download cancelled')
+                }
             }
         }
+        return total
     }
 
     getModeString (item: SFTPFile): string {

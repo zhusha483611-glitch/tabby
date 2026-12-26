@@ -1,6 +1,7 @@
 .modal-body
     label(translate) Deleting
     .no-wrap {{progressMessage}}
+    .text-danger(*ngIf='errorMessage') {{errorMessage}}
 
 .modal-footer
     button.btn.btn-danger((click)='cancel()', translate) Cancel

@@ -303,6 +303,30 @@ test('uploads and downloads use a transfer deadline longer than the queue defaul
     await session.destroy()
 })
 
+test('an upload whose coordinator acquisition fails marks and closes its transfer', async () => {
+    const { session, initialized } = rig()
+    initialized.resolve()
+    const wrapper = await session.openSFTP()
+    const failure = Object.assign(new Error('busy'), { code: 'busy' })
+    wrapper.coordinator.acquire = async () => { throw failure }
+    let reads = 0, closes = 0, cancels = 0
+    const statuses: string[] = []
+    const transfer = {
+        isCancelled: () => false,
+        read: async () => { reads++; return new Uint8Array() },
+        close: () => { closes++ },
+        setStatus: (status: string) => { statuses.push(status) },
+        cancel: () => { cancels++; transfer.close() },
+    }
+    await assert.rejects(wrapper.upload('/upload', transfer as any), error => error === failure)
+    assert.deepEqual(statuses, ['busy'])
+    assert.equal(cancels, 1)
+    assert.equal(closes, 1)
+    assert.equal(reads, 0)
+    await wrapper.close()
+    await session.destroy()
+})
+
 test('cancellation stops the upload fallback before it inspects or removes remote files', async () => {
     const { session, initialized, sftp } = rig()
     initialized.resolve()

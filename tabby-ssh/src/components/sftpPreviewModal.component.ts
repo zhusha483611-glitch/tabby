@@ -57,6 +57,7 @@ export class SFTPPreviewModalComponent implements OnDestroy {
     private openEditorOnLoad = false
     saveError = ''
     private saveText?: (text: string) => Promise<void>
+    private allowDismiss = false
 
     constructor (public modal: NgbActiveModal, private changeDetector: ChangeDetectorRef) { }
 
@@ -112,12 +113,28 @@ export class SFTPPreviewModalComponent implements OnDestroy {
     }
 
     requestClose (): void {
-        if (this.editing && this.preview?.content?.kind === 'text' && this.editingText !== this.preview.content.text) {
+        if (!this.allowDismiss && this.hasUnsavedChanges) {
             this.confirmDiscard = true
             this.discardClosing = true
             return
         }
+        this.allowDismiss = true
         this.modal.dismiss()
+    }
+
+    get hasUnsavedChanges (): boolean {
+        return this.editing && this.preview?.content?.kind === 'text' && this.editingText !== this.preview.content.text
+    }
+
+    canDismiss (): boolean {
+        if (this.allowDismiss) { return true }
+        if (this.hasUnsavedChanges) {
+            this.confirmDiscard = true
+            this.discardClosing = true
+            this.changeDetector.markForCheck()
+            return false
+        }
+        return true
     }
 
     handleEditorEscape (event: KeyboardEvent): void {
@@ -139,7 +156,10 @@ export class SFTPPreviewModalComponent implements OnDestroy {
         this.editing = false
         this.confirmDiscard = false
         this.discardClosing = false
-        if (close) { this.modal.dismiss() }
+        if (close) {
+            this.allowDismiss = true
+            this.modal.dismiss()
+        }
     }
 
     async confirmSave (): Promise<void> {

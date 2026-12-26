@@ -47,7 +47,7 @@ export class CommonSFTPContextMenu extends CommandProvider {
                 label: this.translate.instant('Download directory'),
                 locations: [CommandLocation.SFTPItemMenu],
                 // Don't hold CommandService's serialized run queue for the whole transfer
-                run: async () => { void panel.downloadFolder(item) },
+                run: async () => { void panel.downloadFolder(item).catch(() => undefined) },
             })
         }
 
@@ -58,7 +58,7 @@ export class CommonSFTPContextMenu extends CommandProvider {
                 weight: 10,
                 label: this.translate.instant('Download'),
                 locations: [CommandLocation.SFTPItemMenu],
-                run: async () => { void panel.downloadItem(item) },
+                run: async () => { void panel.downloadFromButton(item) },
             })
         }
 

@@ -19,12 +19,20 @@ export class FileProvidersService {
     }
 
     async retrieveFile (key: string): Promise<Buffer> {
+        let providerError: unknown = undefined
+        let hasProviderError = false
         for (const p of this.fileProviders) {
             try {
                 return await p.retrieveFile(key)
-            } catch {
-                continue
+            } catch (error) {
+                if (!(error instanceof Error && error.message === 'Incorrect type')) {
+                    providerError ??= error
+                    hasProviderError = true
+                }
             }
+        }
+        if (hasProviderError) {
+            throw providerError
         }
         throw new Error('Not found')
     }

@@ -20,7 +20,13 @@ new Function('require', 'module', 'exports', outputText)((name: string) => {
     }
     if (name === '@angular/common' || name === '@ngx-translate/core') { return {} }
     if (name === '@ng-bootstrap/ng-bootstrap') { return {} }
-    if (name === '../session/sftpPreview') { return { PreviewError: class {}, SFTPPreview: class {} } }
+    if (name === '../session/sftpPreview') {
+        return { PreviewError: Error, SFTPPreview: class {
+            close (): void { return undefined }
+            refresh (): void { return undefined }
+            setFollow (): void { return undefined }
+        } }
+    }
     return require(name)
 }, componentModule, componentModule.exports)
 
@@ -58,4 +64,18 @@ test('closing an editor with unsaved text asks before discarding', () => {
 
     component.discardChanges()
     assert.equal(wasDismissed(), true)
+})
+
+test('external modal dismissal is blocked for dirty edits and discard permits the requested close', () => {
+    const { component, wasDismissed } = createEditor()
+    ;(component as any).saveText = async () => undefined
+    ;(component as any).preview = { content: { kind: 'text', text: 'original' }, setFollow: () => undefined }
+    component.startEditing('changed')
+
+    assert.equal(component.canDismiss(), false)
+    assert.equal(component.confirmDiscard, true)
+    assert.equal(wasDismissed(), false)
+    component.discardChanges()
+    assert.equal(wasDismissed(), true)
+    assert.equal(component.canDismiss(), true)
 })

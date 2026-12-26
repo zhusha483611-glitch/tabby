@@ -224,7 +224,13 @@ export class SFTPSession {
     }
 
     async upload (path: string, transfer: FileUpload, options?: SFTPOperationOptions): Promise<void> {
-        await this.coordinator.run('transfer', this.transferOptions(options, [path]), operation => this.uploadNow(path, transfer, operation))
+        try {
+            await this.coordinator.run('transfer', this.transferOptions(options, [path]), operation => this.uploadNow(path, transfer, operation))
+        } catch (e) {
+            transfer.setStatus(e instanceof Error ? e.message : String(e))
+            transfer.cancel()
+            throw e
+        }
     }
 
     private async uploadNow (path: string, transfer: FileUpload, operation: SFTPOperation): Promise<void> {
@@ -286,8 +292,6 @@ export class SFTPSession {
                     await this.sftp.removeFile(tempPath).catch(() => null)
                 }
             }
-            transfer.setStatus(e instanceof Error ? e.message : String(e))
-            transfer.cancel()
             throw e
         }
     }

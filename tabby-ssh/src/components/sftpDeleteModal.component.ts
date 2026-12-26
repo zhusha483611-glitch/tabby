@@ -11,7 +11,8 @@ export class SFTPDeleteModalComponent extends BaseComponent {
     sftp: SFTPSession
     item: SFTPFile
     progressMessage = ''
-    cancelled = false
+    errorMessage = ''
+    private controller = new AbortController()
 
     constructor (
         private modalInstance: NgbActiveModal,
@@ -21,28 +22,46 @@ export class SFTPDeleteModalComponent extends BaseComponent {
 
     async ngOnInit (): Promise<void> {
         this.destroyed$.subscribe(() => this.cancel())
-        await this.run(this.item)
-        this.modalInstance.close()
+        try {
+            await this.run(this.item)
+            if (!this.controller.signal.aborted) {
+                this.modalInstance.close()
+            }
+        } catch (error) {
+            if (!this.controller.signal.aborted) {
+                this.errorMessage = String(error)
+            }
+        }
     }
 
     cancel (): void {
-        this.cancelled = true
+        this.controller.abort()
         this.modalInstance.close()
     }
 
+    private isCancelled (): boolean {
+        return this.controller.signal.aborted
+    }
+
     async run (file: SFTPFile): Promise<void> {
+        if (this.isCancelled()) { return }
         this.progressMessage = file.fullPath
+        const options = { owner: this.sftp.owner, generation: this.sftp.coordinator.generation, signal: this.controller.signal }
 
         if (file.isDirectory) {
-            for (const child of await this.sftp.readdir(file.fullPath)) {
+            const children = await this.sftp.readdir(file.fullPath, options)
+            for (const child of children) {
+                if (this.isCancelled()) { return }
                 await this.run(child)
-                if (this.cancelled) {
-                    break
+                if (this.isCancelled()) {
+                    return
                 }
             }
-            await this.sftp.rmdir(file.fullPath)
+            if (!this.isCancelled()) {
+                await this.sftp.rmdir(file.fullPath, options)
+            }
         } else {
-            this.sftp.unlink(file.fullPath)
+            await this.sftp.unlink(file.fullPath, options)
         }
     }
 }
